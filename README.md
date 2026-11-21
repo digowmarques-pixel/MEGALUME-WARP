@@ -216,7 +216,8 @@ tests/             testes unitários (warp, OSC, projeto)
 ```
 
 Mais detalhes em [docs/ARQUITETURA.md](docs/ARQUITETURA.md). Próximos passos em
-[docs/ROADMAP.md](docs/ROADMAP.md).
+[docs/ROADMAP.md](docs/ROADMAP.md). Para retomar o projeto do zero (sessão nova do Claude, ambiente de
+compilação, chaves das licenças, cópias de segurança): [docs/COMO-RETOMAR.md](docs/COMO-RETOMAR.md).
 
 ## Linha de comando
 

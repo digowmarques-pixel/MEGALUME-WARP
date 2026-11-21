@@ -8,6 +8,8 @@ vcpkg_installed/
 *.lumen.tmp
 build-mingw-check/
 build-mingw/
+# Release packages copied here to hand them over (never committed)
+downloads/
 
 # Steinberg ASIO SDK: licensed separately, never committed (build with ASIO_SDK=/path)
 ASIOSDK/
