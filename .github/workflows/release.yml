@@ -1,0 +1,128 @@
+name: release
+
+# Builds the Windows packages of the current version (the same MinGW build that
+# is tested on the owner's machines), checks them on a real Windows and puts
+# them on the repository's Releases page, as release "v<version>". Runs at every
+# push to main (the release of that version is updated) or by hand (Actions →
+# release → Run workflow).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: true
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: version
+        run: echo "version=$(grep -oP 'project\(Lumen VERSION \K[0-9.]+' CMakeLists.txt)" >> "$GITHUB_OUTPUT"
+
+      - name: Tools, Windows FFmpeg and GLFW
+        run: bash scripts/setup-build-env.sh "$HOME/winsdk"
+
+      - name: Unit tests (Linux)
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel --target lumen_tests
+          ./build/lumen_tests
+
+      - name: Windows packages (installer, portable, licence generator)
+        run: bash scripts/package-windows-release.sh "$HOME/winsdk" dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-zips
+          path: dist/*.zip
+          retention-days: 7
+
+  # The packages on a real Windows: the program starts, the installer installs,
+  # the licence generator issues nothing without the author's private key.
+  check-windows:
+    needs: package
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-zips
+          path: dist
+
+      - name: Unzip
+        shell: pwsh
+        run: Get-ChildItem dist\*.zip | ForEach-Object { Expand-Archive $_.FullName -DestinationPath (Join-Path 'x' $_.BaseName) }
+
+      - name: Lumen starts (package without installing)
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem x -Recurse -Filter lumen-console.exe | Where-Object { $_.FullName -match 'windows-x64' } | Select-Object -First 1
+          & $exe.FullName --help | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "lumen-console --help returned $LASTEXITCODE" }
+
+      - name: Installer installs silently
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem x -Recurse -Filter 'Lumen-*-setup.exe' | Select-Object -First 1
+          Start-Process -Wait -FilePath $setup.FullName -ArgumentList '/S', '/D=C:\LumenTeste'
+          if (-not (Test-Path C:\LumenTeste\lumen.exe)) { throw 'lumen.exe was not installed' }
+          & C:\LumenTeste\lumen-console.exe --help | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "installed lumen-console --help returned $LASTEXITCODE" }
+
+      - name: Licence generator refuses without the real key
+        shell: pwsh
+        run: |
+          $kg = (Get-ChildItem x -Recurse -Filter lumen-keygen.exe | Select-Object -First 1).FullName
+          $out = & $kg licenca --nome Teste --maquina 1A2B-3C4D-5E6F-7A8B 2>&1 | Out-String
+          if ($LASTEXITCODE -ne 1 -or $out -notmatch 'encontrei a chave') { throw "without a key: exit $LASTEXITCODE, $out" }
+          # Another key (made here, thrown away) is not the one inside Lumen.
+          $key = Join-Path $env:RUNNER_TEMP 'outra-chave.txt'
+          & $kg novas-chaves $key | Out-Null
+          if (-not (Test-Path $key)) { throw 'novas-chaves did not write a key' }
+          $out = & $kg licenca --nome Teste --maquina 1A2B-3C4D-5E6F-7A8B --chave $key 2>&1 | Out-String
+          if ($LASTEXITCODE -ne 1 -or $out -notmatch 'dentro do Lumen') { throw "foreign key: exit $LASTEXITCODE, $out" }
+
+  publish:
+    needs: [package, check-windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-zips
+          path: dist
+
+      - name: Release v<version>
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ needs.package.outputs.version }}
+        run: |
+          {
+            echo "Pacotes do Lumen $V para Windows, compilados e testados automaticamente:"
+            echo
+            echo "- **Lumen-$V-instalador.zip**: o instalador (descompacte e rode Lumen-$V-setup.exe)."
+            echo "- **Lumen-$V-windows-x64.zip**: o mesmo programa, sem instalar."
+            echo "- **Lumen-gerador-de-licencas-$V.zip**: o gerador de licenças, só para o autor (precisa"
+            echo "  do seu lumen-chave-privada.txt ao lado; veja LEIA-LICENCAS.txt)."
+            echo
+            awk -v h="## ✅ v$V" 'index($0, h) == 1 { on = 1; next } on && /^## / { exit } on' docs/ROADMAP.md
+          } > notes.md
+          if gh release view "v$V" > /dev/null 2>&1; then
+            # Same version, newer commit: the tag follows it.
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/v$V" -f sha="$GITHUB_SHA" -F force=true > /dev/null
+            gh release edit "v$V" --title "Lumen $V" --notes-file notes.md
+          else
+            gh release create "v$V" --title "Lumen $V" --notes-file notes.md --target "$GITHUB_SHA"
+          fi
+          gh release upload "v$V" dist/*.zip --clobber

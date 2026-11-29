@@ -60,6 +60,8 @@ jobs:
           Copy-Item -Recurse effects dist/Lumen/effects
           Copy-Item README.md, docs -Recurse -Destination dist/Lumen/
           Remove-Item dist/Lumen/lumen_tests.exe
+          # The licence generator is the author's tool, never in the customer's package.
+          Remove-Item dist/Lumen/lumen-keygen.exe -ErrorAction SilentlyContinue
 
       - uses: actions/upload-artifact@v4
         with:

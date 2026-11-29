@@ -1,0 +1,47 @@
+GERADOR DE LICENÇAS DO LUMEN — SÓ PARA VOCÊ (o autor)
+=====================================================
+
+Esta pasta contém:
+  lumen-keygen.exe          o gerador de licenças
+
+Para ele funcionar, coloque ao lado dele o seu arquivo
+  lumen-chave-privada.txt   A SUA CHAVE PRIVADA (vem do Lumen-licencas-PRIVADO.zip)
+
+Sem esse arquivo o gerador não emite nada: ele não traz chave nenhuma dentro.
+
+IMPORTANTE — A CHAVE PRIVADA
+  * Quem tiver o arquivo lumen-chave-privada.txt consegue criar licenças do Lumen.
+  * Guarde CÓPIAS dele em pelo menos dois lugares seguros (ex.: um pen drive guardado e um
+    gerenciador de senhas). Se ele se perder, não dá para recriá-lo: seria preciso trocar a
+    chave dentro do Lumen e reemitir todas as licenças (veja docs/COMO-RETOMAR.md).
+  * NUNCA envie este arquivo a ninguém, nem coloque no GitHub, Google Drive compartilhado,
+    e-mail, WhatsApp etc. Ele não vai junto com o instalador do Lumen.
+  * NÃO use a opção "novas-chaves" se você já tem a sua chave: ela cria outra chave, que o
+    Lumen não aceita.
+
+COMO EMITIR UMA LICENÇA
+  1. O cliente abre o Lumen e vai em Ajuda > Licença. Ele te manda o "Código desta máquina"
+     (ex.: 1A2B-3C4D-5E6F-7A8B). Pelo Prompt de Comando: lumen-console --machine-code
+  2. Dê dois cliques em lumen-keygen.exe e responda:
+       Nome do cliente ............ ex.: Loja Centro
+       Código da máquina .......... o código que o cliente mandou
+                                    (principal + reserva: separe por vírgula)
+       Validade ................... Enter = para sempre; ou uma data, ex.: 2027-12-31
+                                    (bom para aluguel)
+       Número da licença .......... Enter = automático
+  3. A licença aparece na tela e é gravada na pasta "licencas" como arquivo .lumenlic.
+  4. Envie ao cliente o arquivo .lumenlic (ou o texto entre as linhas BEGIN/END).
+     Ele abre em Ajuda > Licença > "Abrir arquivo .lumenlic..." (ou cola o texto e clica Ativar).
+  5. Todas as licenças emitidas ficam anotadas em licencas-emitidas.csv (abre no Excel).
+     Guarde uma cópia dele junto com a chave: é a lista dos seus clientes.
+
+PELO PROMPT DE COMANDO (para várias de uma vez)
+  lumen-keygen licenca --nome "Loja Centro" --maquina 1A2B-3C4D-5E6F-7A8B --validade 2027-12-31
+
+COMO FUNCIONA PARA O CLIENTE
+  * Sem licença: 30 dias completos de avaliação naquele computador.
+  * Depois: o Lumen continua funcionando, mas as saídas mostram a faixa
+    "LUMEN · VERSÃO DE AVALIAÇÃO". Nunca escurece nem para o show.
+  * Ativar a licença tira a faixa na hora.
+  * O código da máquina não muda ao reinstalar o Lumen. Se o cliente formatar/reinstalar o
+    Windows ou trocar de computador, o código muda: emita uma licença nova.

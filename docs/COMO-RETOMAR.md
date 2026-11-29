@@ -10,7 +10,7 @@ O que só você tem são as licenças (a chave privada).
 |---|---|---|
 | O código-fonte e o histórico | GitHub: repositório **MEGALUME-WARP** (`digowmarques-pixel`) | É o aplicativo. Sem ele, não há como corrigir nem criar versões novas. |
 | `Lumen-licencas-PRIVADO.zip` (chave privada + `lumen-keygen.exe` + `licencas-emitidas.csv`) | Só com você: pen drive guardado **e** gerenciador de senhas (ou cofre) | Sem a chave privada não dá para emitir licenças. Ela não pode ser recriada. |
-| Os instaladores entregues (`Lumen-x.y.z-instalador.zip`) | Uma pasta sua (Drive, HD externo) | Para reinstalar numa loja mesmo sem poder compilar. |
+| Os instaladores entregues (`Lumen-x.y.z-instalador.zip`) | Página **Releases** do GitHub (sempre a versão atual, com o gerador de licenças) e uma pasta sua (Drive, HD externo) | Para reinstalar numa loja mesmo sem poder compilar. |
 | Uma cópia do código (`.zip`) | Junto com os instaladores | Se um dia perder o acesso ao GitHub. |
 
 Cuidados:
@@ -22,7 +22,14 @@ Cuidados:
 - **Licenças:** toda vez que emitir licenças novas, o `licencas-emitidas.csv` muda. Atualize a cópia
   guardada. Ele é a lista dos seus clientes e dos códigos das máquinas.
 
-## 2. Voltar a trabalhar com o Claude
+## 2. Baixar o Lumen e o gerador de licenças
+
+No GitHub, no repositório **MEGALUME-WARP**, clique em **Releases** (coluna da direita). A versão
+atual sempre está lá: o instalador, o programa sem instalar e o gerador de licenças. Cada versão nova
+enviada ao GitHub é compilada, testada num Windows e publicada ali sozinha. O gerador não traz chave
+nenhuma dentro: ele só emite licenças com o seu `lumen-chave-privada.txt` ao lado.
+
+## 3. Voltar a trabalhar com o Claude
 
 1. Abra **claude.ai/code** e comece uma **sessão nova**.
 2. Escolha o repositório **MEGALUME-WARP**. Se ele for privado e não aparecer na lista, conecte o
@@ -41,7 +48,7 @@ versão por versão.
 Só uma coisa precisa ir à mão, e só para a versão ASIO interna: o SDK ASIO da Steinberg. Baixe-o em
 https://www.steinberg.net/asiosdk, aceitando a licença deles, e envie-o ao Claude quando ele pedir.
 
-## 3. Se a chave privada se perder
+## 4. Se a chave privada se perder
 
 Não há como recuperá-la. O caminho é trocar o par de chaves:
 
@@ -55,12 +62,12 @@ Não há como recuperá-la. O caminho é trocar o par de chaves:
    **Ajuda → Licença**.
 5. Guarde a chave nova como no item 1 deste guia.
 
-## 4. Se perder o acesso ao GitHub
+## 5. Se perder o acesso ao GitHub
 
 Use a cópia `.zip` do código. Crie um repositório novo (de preferência privado), envie o conteúdo
 do zip e comece a sessão do Claude por ele. Tudo o que o repositório precisa está no zip.
 
-## 5. Sem o Claude
+## 6. Sem o Claude
 
 Qualquer programador C++ consegue continuar. O `README.md` explica como compilar no Windows (Visual
 Studio + vcpkg) e no Linux, e o `scripts/setup-build-env.sh` monta num Linux tudo o que é preciso

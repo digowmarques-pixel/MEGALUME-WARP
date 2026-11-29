@@ -10,6 +10,7 @@ build-mingw-check/
 build-mingw/
 # Release packages copied here to hand them over (never committed)
 downloads/
+dist/
 
 # Steinberg ASIO SDK: licensed separately, never committed (build with ASIO_SDK=/path)
 ASIOSDK/

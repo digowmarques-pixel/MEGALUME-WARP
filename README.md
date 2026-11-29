@@ -34,10 +34,20 @@ Millumin, feito para **Windows** (também compila no Linux).
 
 ## Baixar pronto (sem compilar)
 
-Cada envio para o GitHub dispara o workflow [`build`](.github/workflows/build.yml),
-que compila no Windows e publica o **instalador** (**Lumen-windows-x64-setup**) e a
-versão portátil (**Lumen-windows-x64**) na aba *Actions* → execução mais recente →
-*Artifacts*. O instalador cria os atalhos e associa os arquivos `.lumen`.
+Na página **Releases** do repositório (no GitHub, coluna da direita → *Releases*) fica a
+versão atual, pronta para baixar:
+
+- **Lumen-V-instalador.zip**: o instalador (descompacte e rode `Lumen-V-setup.exe`). Ele cria os
+  atalhos e associa os arquivos `.lumen`.
+- **Lumen-V-windows-x64.zip**: o mesmo programa, sem instalar.
+- **Lumen-gerador-de-licencas-V.zip**: o gerador de licenças, só para o autor (precisa da chave
+  privada ao lado; veja o `LEIA-LICENCAS.txt` dentro dele).
+
+Cada envio para o `main` dispara o workflow [`release`](.github/workflows/release.yml): ele
+compila, testa os pacotes num Windows de verdade (o programa abre, o instalador instala, o gerador
+recusa emitir licença sem a chave) e só então atualiza a página. O workflow
+[`build`](.github/workflows/build.yml) confere também a compilação oficial (Visual Studio), Linux
+e macOS.
 
 Depois de instalar, rode *Menu Iniciar → Lumen (console de diagnóstico)* (ou
 `lumen.exe --diagnose`): ele testa placa de vídeo, shaders, monitores, áudio, MIDI,

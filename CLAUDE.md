@@ -40,7 +40,11 @@ cmake -S . -B build && cmake --build build -j && ./build/lumen_tests && bash scr
 - Windows (pública, sem ASIO): `FORCE=1 bash scripts/build-windows-mingw.sh $FF $GL`
   (`FF` e `GL` = pastas do FFmpeg e do GLFW impressas pelo script de preparo). Sai em `build-mingw/Lumen`.
 - Windows ASIO (interna): `FORCE=1 OUT=$PWD/build-mingw-asio ASIO_SDK=~/winsdk/ASIOSDK bash scripts/build-windows-mingw.sh $FF $GL`.
-- Conferência rápida do .exe: `wine64 build-mingw/Lumen/lumen-console.exe --help` (precisa dar 0).
+- Conferência rápida do .exe: `/usr/lib/wine/wine64 build-mingw/Lumen/lumen-console.exe --help`
+  (precisa dar 0). Em alguns ambientes novos o próprio Wine quebra (`free(): invalid pointer` até em
+  `wine64 cmd /c echo`): aí a conferência fica com o workflow `release`, que testa num Windows real.
+- Os três pacotes públicos (instalador, portátil, gerador de licenças) saem de
+  `bash scripts/package-windows-release.sh ~/winsdk dist`.
 - Interface sem monitor: Xvfb + xdotool + `ffmpeg -f x11grab` para capturas. Duas telas
   (notebook + projetor): Xorg com o driver `dummy` e `xrandr --output DUMMY1 --mode 1280x720
   --right-of DUMMY0`; o .exe roda nelas pelo Wine.
@@ -61,7 +65,11 @@ cmake -S . -B build && cmake --build build -j && ./build/lumen_tests && bash scr
 6. Instalador: `cd installer && makensis -DVERSION=V -DSRCDIR=../build-mingw/Lumen -DOUTFILE=<pasta>/Lumen-V-setup.exe lumen.nsi`,
    e zipar o instalador em `Lumen-V-instalador.zip`.
 7. Conferir: Wine `--help` dá 0; `strings lumen.exe | grep V`; nenhum arquivo de chave privada nos zips.
-8. Commit e `git push -u origin main`.
+8. Commit e `git push -u origin main`. O push dispara o workflow `release`
+   (`.github/workflows/release.yml`): ele compila os pacotes públicos e o gerador de licenças,
+   testa num Windows real e publica tudo na página **Releases** do GitHub (release `vV`). Confira se a
+   execução terminou bem (`gh api repos/digowmarques-pixel/megalume-warp/actions/runs`). A versão ASIO
+   não sai no GitHub (o SDK não fica no repositório): só a entrega direta.
 9. Entregar os três `.zip` ao dono como arquivos para baixar. **Ele não consegue baixar `.exe` solto:
    sempre `.zip`.** Arquivos fora da pasta do repositório às vezes não baixam: copie-os para
    `downloads/` dentro do repositório (no `.gitignore`) e envie de lá.

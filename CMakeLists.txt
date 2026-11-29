@@ -197,6 +197,8 @@ add_executable(lumen-keygen tools/lumen-keygen.cpp src/core/license.cpp src/core
 target_include_directories(lumen-keygen PRIVATE src third_party)
 if(WIN32)
   target_link_libraries(lumen-keygen PRIVATE bcrypt shell32 comdlg32 ole32)
+  # As for lumen_core: windows.h's min/max macros break std::min/std::max (MSVC).
+  target_compile_definitions(lumen-keygen PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
 endif()
 
 add_executable(lumen src/main.cpp)
