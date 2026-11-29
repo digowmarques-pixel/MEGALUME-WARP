@@ -89,6 +89,8 @@ jobs:
           if (-not (Test-Path $key)) { throw 'novas-chaves did not write a key' }
           $out = & $kg licenca --nome Teste --maquina 1A2B-3C4D-5E6F-7A8B --chave $key 2>&1 | Out-String
           if ($LASTEXITCODE -ne 1 -or $out -notmatch 'dentro do Lumen') { throw "foreign key: exit $LASTEXITCODE, $out" }
+          # Refusing is the expected result: its exit code 1 must not fail the step.
+          exit 0
 
   publish:
     needs: [package, check-windows]
