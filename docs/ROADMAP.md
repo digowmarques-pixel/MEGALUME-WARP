@@ -95,6 +95,14 @@ Ordem pensada para **videomapping** e **instalações interativas**.
 - *Seek* preciso de vídeo e áudio (também por OSC: `/lumen/layer/<l>/time`)
 - Testes de integração no CI (`scripts/test-integration.sh`)
 
+## ✅ v0.10.54
+- **Girar a mídia no workspace.** Na ferramenta Escala (E), pegue logo fora de um canto da caixa
+  (aparece um anel e a dica "Girar"): a layer gira em volta do centro dela, com o ângulo junto ao
+  mouse. Shift: de 15 em 15°; com o ímã ligado, para em 0, 90, 180 e 270° (Ctrl desliga o ímã). É a
+  rotação da layer: o campo Rotação (°) em Propriedades → Layer e a timeline acompanham; Ctrl+Z
+  desfaz.
+- Os quadrados da caixa da Escala acendem antes do clique, como nos outros editores.
+
 ## ✅ v0.10.53 — atualização automática
 - **Ajuda → Atualizações:** o Lumen procura a versão mais nova na página de Releases do GitHub (ao
   abrir e a cada 6 horas; dá para desligar) e mostra **Versão nova: x.y.z** na barra.

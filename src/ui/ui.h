@@ -74,6 +74,10 @@ private:
   int dragLayerId_ = -1; // the layer dragWarps_ were taken from
   Vec2 dragPos_, dragMouse_;
   int scaleHandle_ = -1; // 0-3 corners (TL TR BR BL), 4-7 sides (T R B L)
+  // Scale tool, turning (grabbed just outside a corner): the layer's rotation
+  // and the mouse's angle around the pivot when the drag started.
+  float turnFrom_ = 0, turnMouse0_ = 0;
+  int turnCorner_ = -1;
   // Several mesh points at once: Shift/Ctrl+click adds or removes one, a box
   // dragged on empty space takes those inside, Ctrl+A all; a drag on any of
   // them, or the arrow keys, moves them together. app.sel.meshPoint stays the

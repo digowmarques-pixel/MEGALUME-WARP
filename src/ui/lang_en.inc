@@ -824,7 +824,7 @@
 {"Arraste para cima ou para baixo para mudar a ordem (a de cima fica na frente)", "Drag up or down to change the order (the top one is in front)"},
 {"Ímã", "Snap"},
 {"Ímã ligado: ao mover ou mudar o tamanho, as fatias encaixam nas bordas e no centro do canvas, das saídas e das outras fatias. Segure Ctrl para inverter.", "Snap on: when moving or resizing, slices snap to the edges and centre of the canvas, the outputs and the other slices. Hold Ctrl to invert."},
-{"Arraste os cantos para mudar o tamanho (Shift: livre) · os lados esticam · o meio move", "Drag the corners to resize (Shift: free) · the sides stretch · the middle moves"},
+{"Arraste os cantos para mudar o tamanho (Shift: livre) · os lados esticam · o meio move · logo fora de um canto gira", "Drag the corners to resize (Shift: free) · the sides stretch · the middle moves · just outside a corner turns"},
 {"Sobre o Lumen...", "About Lumen..."},
 {"Sobre o Lumen", "About Lumen"},
 {"Media server para shows, projeção mapeada e instalações.", "Media server for shows, projection mapping and installations."},
@@ -1069,3 +1069,4 @@
 {"Procurar agora", "Check now"},
 {"Procurar versões novas sozinho", "Look for new versions by itself"},
 {"Ao abrir o Lumen e a cada 6 horas. Só avisa: nada é instalado sem o seu clique.", "When Lumen opens and every 6 hours. It only tells you: nothing is installed without your click."},
+{"Girar (Shift: de 15 em 15°)", "Turn (Shift: 15° steps)"},

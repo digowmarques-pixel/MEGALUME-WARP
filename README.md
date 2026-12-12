@@ -110,7 +110,7 @@ código compila para Windows: `./scripts/check-windows-mingw.sh`.
 O instalador (NSIS, também roda no Linux com `sudo apt install nsis`):
 
 ```bash
-cd installer && makensis -DVERSION=0.10.53 -DSRCDIR=../build-mingw/Lumen -DOUTFILE=../Lumen-0.10.53-setup.exe lumen.nsi
+cd installer && makensis -DVERSION=0.10.54 -DSRCDIR=../build-mingw/Lumen -DOUTFILE=../Lumen-0.10.54-setup.exe lumen.nsi
 ```
 
 ## Compilar no Linux (desenvolvimento)
@@ -194,7 +194,8 @@ código; reinstalar o Windows muda).
 | Espaço / Shift+Espaço | GO (próxima coluna) / coluna anterior |
 | Esc | Fecha menus e janelas (nunca para o show; para parar use *Parar* ou ■) |
 | B | Blackout |
-| V / M / G / K / L | Ferramentas: selecionar, perspectiva, malha, máscara, LED |
+| V / E / M / G / K / L | Ferramentas: selecionar, escala, perspectiva, malha, máscara, LED |
+| Escala: arrastar logo fora de um canto | Gira a layer (Shift: de 15 em 15°; com o ímã, para em 0/90/180/270°) |
 | Tab | Próximo canto / ponto |
 | Setas (Shift = ×10) | Ajuste fino do ponto selecionado |
 | F | Enquadrar a vista |

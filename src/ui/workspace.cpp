@@ -327,7 +327,7 @@ void Workspace::draw(App &app, ImVec2 size) {
                          T("Arraste os pontos da malha para curvar a imagem · duplo clique adiciona linha e coluna"),
                          T("Clique adiciona ponto · arraste move (Shift: linha reta) · botão direito: arredondar / reto · Alt+clique: curva · arraste dentro: move a máscara (com Adicionar pontos ligado: Ctrl+arraste)"),
                          T("LED: clique numa fita · arraste os cantos ou o meio para posicionar sobre a imagem"),
-                         T("Arraste os cantos para mudar o tamanho (Shift: livre) · os lados esticam · o meio move"),
+                         T("Arraste os cantos para mudar o tamanho (Shift: livre) · os lados esticam · o meio move · logo fora de um canto gira"),
                          T("Mão: arraste para mover a vista (nada é editado) · roda do mouse: zoom")};
   if (float hw = ImGui::GetContentRegionAvail().x; hw > 60) {
     ImVec2 at = ImGui::GetCursorScreenPos();
@@ -587,14 +587,42 @@ void Workspace::drawCanvasOverlay(App &app, ImDrawList *dl, ImVec2 origin, float
       for (int k = 0; k < 4; ++k)
         hs[4 + k] = {(hs[k].x + hs[(k + 1) % 4].x) * 0.5f, (hs[k].y + hs[(k + 1) % 4].y) * 0.5f};
       dl->AddPolyline(hs, 4, pal::u32(pal::kYellow), ImDrawFlags_Closed, 1.5f);
-      for (int k = 0; k < 8; ++k)
-        handle(dl, hs[k], pal::u32(pal::kYellow), dragging_ && dragKind_ == 8 && scaleHandle_ == k);
-      if (clicked) {
-        int best = -1;
+      // Turning: grabbed just outside a corner (past its square, off the box),
+      // around the layer's pivot. The layer's own rotation (Propriedades →
+      // Layer → Rotação), so the number there and the timeline follow it.
+      const ImVec2 pivotS = toScreen(layerPivot(*sel) + sel->transform.position);
+      const std::vector<Vec2> boxPoly(bw.corners.begin(), bw.corners.end());
+      int turnHover = -1;
+      if (((hovered && !dragging_) || clicked) && !pointInPolygon(mc, boxPoly)) {
+        float bestT = 34;
+        for (int k = 0; k < 4; ++k)
+          if (float d = dist(mouse, hs[k]); d >= kPick && d < bestT) { bestT = d; turnHover = k; }
+      }
+      const bool turning = dragging_ && dragKind_ == 15;
+      for (int k = 0; k < 4; ++k) { // the turning zone: a faint ring, bright under the mouse
+        const bool hot = k == turnHover || (turning && turnCorner_ == k);
+        dl->AddCircle(hs[k], 24, pal::u32(pal::kYellow, hot ? 230 : 45), 0, hot ? 2.5f : 1.0f);
+      }
+      int best = -1;
+      if ((hovered && !dragging_) || clicked) {
         float bestD = kPick;
         for (int k = 0; k < 8; ++k)
           if (float d = dist(mouse, hs[k]); d < bestD) { bestD = d; best = k; }
-        if (best >= 0) {
+      }
+      if (best < 0 && turnHover >= 0 && !dragging_) {
+        ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+        ImGui::SetTooltip("%s", T("Girar (Shift: de 15 em 15°)"));
+      }
+      for (int k = 0; k < 8; ++k)
+        handle(dl, hs[k], pal::u32(pal::kYellow), (dragging_ && dragKind_ == 8 && scaleHandle_ == k) || best == k);
+      if (clicked) {
+        if (best < 0 && turnHover >= 0) {
+          turnCorner_ = turnHover;
+          turnFrom_ = sel->transform.rotation;
+          turnMouse0_ = std::atan2(mouse.y - pivotS.y, mouse.x - pivotS.x);
+          dragging_ = true;
+          dragKind_ = 15;
+        } else if (best >= 0) {
           scaleHandle_ = best;
           dragging_ = true;
           dragKind_ = 8;
@@ -612,6 +640,27 @@ void Workspace::drawCanvasOverlay(App &app, ImDrawList *dl, ImVec2 origin, float
         }
       }
       if (dragging_ && dragKind_ == 3) moveDrag();
+      if (dragging_ && dragKind_ == 15) {
+        // Screen y points down: a growing angle turns clockwise, like the rotation.
+        const float now = std::atan2(mouse.y - pivotS.y, mouse.x - pivotS.x);
+        float r = turnFrom_ + (now - turnMouse0_) * 180.0f / 3.14159265f;
+        r = std::remainder(r, 360.0f); // -180..180, what the Rotação field shows
+        if (io.KeyShift) {
+          r = std::round(r / 15.0f) * 15.0f;
+        } else if (snap != io.KeyCtrl) { // the magnet: straight within 3°
+          const float straight = std::round(r / 90.0f) * 90.0f;
+          if (std::fabs(r - straight) < 3.0f) r = straight;
+        }
+        if (r <= -180.0f) r += 360.0f;
+        if (r != sel->transform.rotation) {
+          sel->transform.rotation = r;
+          app.edited();
+        }
+        char deg[32];
+        std::snprintf(deg, sizeof(deg), "%.1f°", r);
+        dl->AddLine(pivotS, mouse, pal::u32(pal::kYellow, 120), 1.0f);
+        dl->AddText({mouse.x + 16, mouse.y + 14}, IM_COL32(255, 255, 255, 240), deg);
+      }
       if (dragging_ && dragKind_ == 8 && scaleHandle_ >= 0 && dragWarps_.size() == sel->slices.size()) {
         restoreWarpDrag(*sel);
         const int h = scaleHandle_;

@@ -1,5 +1,5 @@
 ; Lumen installer (NSIS 3). Builds on Windows (CI) or Linux (apt install nsis):
-;   makensis -DVERSION=0.10.53 -DSRCDIR=path\to\Lumen -DOUTFILE=Lumen-setup.exe installer/lumen.nsi
+;   makensis -DVERSION=0.10.54 -DSRCDIR=path\to\Lumen -DOUTFILE=Lumen-setup.exe installer/lumen.nsi
 ; SRCDIR is the packaged folder (lumen.exe, DLLs, effects, examples, docs).
 ; Lumen's automatic update runs it as "setup.exe /S /UPDATE": silent, waiting
 ; for Lumen to close, keeping the shortcut and file choices of the first

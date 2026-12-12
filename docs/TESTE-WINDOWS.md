@@ -13,7 +13,7 @@ um Arduino e o NDI Tools.
 
 ## 0. Instalação e diagnóstico
 
-- [ ] 0.1 Instale com `Lumen-0.10.53-setup.exe` (ou descompacte o .zip). O atalho
+- [ ] 0.1 Instale com `Lumen-0.10.54-setup.exe` (ou descompacte o .zip). O atalho
       aparece no Menu Iniciar, e arquivos `.lumen` abrem com o Lumen.
 - [ ] 0.2 Menu Iniciar → *Lumen (console de diagnóstico)*. O relatório abre no Bloco
       de Notas (também fica em `%APPDATA%\Lumen\diagnostico.txt`).
@@ -241,6 +241,12 @@ um Arduino e o NDI Tools.
 - [ ] 13.83 Malha 4×4 (ferramenta Malha, G): arraste um retângulo em volta de 4 pontos → ficam brancos;
       arraste um deles: os 4 andam juntos; setas também. Shift+clique tira/adiciona; Ctrl+A todos.
       O mesmo em Saídas → Transformação de saída → Editar pontos.
+- [ ] 13.90 Ferramenta Escala (E), uma layer selecionada: passe o mouse logo fora de um canto da caixa →
+      anel aceso e a dica "Girar". Arraste: a imagem gira em volta do centro, o ângulo aparece junto
+      ao mouse e no projetor. Com Shift, de 15 em 15°. Perto de 90°, para em 90 (ímã ligado). O campo
+      Rotação (°) em Propriedades → Layer mostra o mesmo valor; Ctrl+Z volta.
+- [ ] 13.91 Primeira atualização automática: num computador com a 0.10.53 instalada, abra o Lumen →
+      "Versão nova: 0.10.54" na barra → Ajuda → Atualizações → Atualizar agora (veja o item 13.88).
 - [ ] 13.88 Atualização automática (a partir da 0.10.54, quando houver uma versão mais nova que a
       instalada): abra um projeto salvo, abra as saídas. Em até um minuto aparece "Versão nova: ..." na
       barra. Ajuda → Atualizações → Atualizar agora: baixa (barra de progresso), pede a permissão de
