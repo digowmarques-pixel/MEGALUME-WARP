@@ -13,7 +13,7 @@ um Arduino e o NDI Tools.
 
 ## 0. Instalação e diagnóstico
 
-- [ ] 0.1 Instale com `Lumen-0.10.52-setup.exe` (ou descompacte o .zip). O atalho
+- [ ] 0.1 Instale com `Lumen-0.10.53-setup.exe` (ou descompacte o .zip). O atalho
       aparece no Menu Iniciar, e arquivos `.lumen` abrem com o Lumen.
 - [ ] 0.2 Menu Iniciar → *Lumen (console de diagnóstico)*. O relatório abre no Bloco
       de Notas (também fica em `%APPDATA%\Lumen\diagnostico.txt`).
@@ -241,6 +241,15 @@ um Arduino e o NDI Tools.
 - [ ] 13.83 Malha 4×4 (ferramenta Malha, G): arraste um retângulo em volta de 4 pontos → ficam brancos;
       arraste um deles: os 4 andam juntos; setas também. Shift+clique tira/adiciona; Ctrl+A todos.
       O mesmo em Saídas → Transformação de saída → Editar pontos.
+- [ ] 13.88 Atualização automática (a partir da 0.10.54, quando houver uma versão mais nova que a
+      instalada): abra um projeto salvo, abra as saídas. Em até um minuto aparece "Versão nova: ..." na
+      barra. Ajuda → Atualizações → Atualizar agora: baixa (barra de progresso), pede a permissão de
+      administrador, o Lumen fecha, instala e abre sozinho no MESMO projeto, com as saídas abertas.
+      Ajuda → Atualizações mostra a versão nova. O atalho da área de trabalho continua (ou continua
+      ausente, se você não tinha marcado).
+- [ ] 13.89 Sem internet: Ajuda → Atualizações → Procurar agora mostra "Não foi possível..." e o show
+      segue normal. Recuse a permissão de administrador: "nada foi instalado", o Lumen continua aberto.
+      Na versão portátil, aparece "baixe a versão nova na página de downloads" e o botão abre o GitHub.
 - [ ] 13.85 Notebook + projetor (Estender), saída no projetor, vídeo rodando: aperte **Win+D**. O
       notebook mostra a área de trabalho, o projetor continua com o vídeo. Volte ao Lumen pela barra
       de tarefas: tudo normal. Repita com Win+M. Ctrl+P desliga e liga as saídas sempre, várias vezes

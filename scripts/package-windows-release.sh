@@ -3,6 +3,8 @@
 #   Lumen-V-instalador.zip               the installer (Lumen-V-setup.exe inside)
 #   Lumen-V-windows-x64.zip              the same program, without installing
 #   Lumen-gerador-de-licencas-V.zip      lumen-keygen.exe (the author's tool) + LEIA-LICENCAS.txt
+#   Lumen-V-setup.exe + lumen-update.json  for Lumen's automatic update (Ajuda → Atualizações):
+#                                        the installer, and its version, address, size and SHA-512
 #
 #   bash scripts/package-windows-release.sh [winsdk-folder] [output-folder]
 #
@@ -37,10 +39,35 @@ strings "$PKG/lumen.exe" | grep -q "$V" || { echo "lumen.exe does not carry vers
 rm -f "$DIST/Lumen-$V-windows-x64.zip"
 (cd "$ROOT/build-mingw" && zip -qr "$DIST/Lumen-$V-windows-x64.zip" Lumen)
 
-# 2. Installer, zipped (a bare .exe cannot always be downloaded).
+# 2. Installer, zipped (a bare .exe cannot always be downloaded by hand); the
+#    bare one stays for the automatic update, with its manifest. The address is
+#    the release the workflow publishes (REPO: owner/name on GitHub).
 (cd "$ROOT/installer" && makensis -V2 -DVERSION="$V" -DSRCDIR=../build-mingw/Lumen -DOUTFILE="$DIST/Lumen-$V-setup.exe" lumen.nsi)
 rm -f "$DIST/Lumen-$V-instalador.zip"
-(cd "$DIST" && zip -q "Lumen-$V-instalador.zip" "Lumen-$V-setup.exe" && rm "Lumen-$V-setup.exe")
+(cd "$DIST" && zip -q "Lumen-$V-instalador.zip" "Lumen-$V-setup.exe")
+REPO="${REPO:-digowmarques-pixel/MEGALUME-WARP}"
+# What changed: this version's entry in the ROADMAP, as plain text.
+awk -v h="## ✅ v$V" 'index($0, h) == 1 { on = 1; next } on && /^## / { exit } on' "$ROOT/docs/ROADMAP.md" \
+  | sed -e 's/\*\*//g' -e 's/`//g' > "$DIST/notes.txt"
+python3 -I - "$DIST/Lumen-$V-setup.exe" "$V" "https://github.com/$REPO/releases/download/v$V/Lumen-$V-setup.exe" \
+  "$DIST/notes.txt" "$DIST/lumen-update.json" <<'PY'
+import hashlib, json, os, sys
+setup, version, url, notes, out = sys.argv[1:6]
+data = open(setup, "rb").read()
+# One line per item: the ROADMAP's wrapped lines are joined (the window wraps them).
+items = []
+for line in open(notes, encoding="utf-8").read().splitlines():
+    if line.startswith("  ") and items:
+        items[-1] += " " + line.strip()
+    elif line.strip():
+        items.append(line.strip())
+manifest = {"version": version, "url": url, "sha512": hashlib.sha512(data).hexdigest(), "size": len(data),
+            "notes": "\n".join(items)}
+with open(out, "w", encoding="utf-8") as f:
+    json.dump(manifest, f, ensure_ascii=False, indent=2)
+    f.write("\n")
+PY
+rm -f "$DIST/notes.txt"
 
 # 3. Licence generator: one .exe, no DLLs (static), console program. It carries
 #    no key: it reads lumen-chave-privada.txt placed next to it.

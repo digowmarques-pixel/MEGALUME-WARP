@@ -7,6 +7,7 @@
 #include "ui/i18n.h"
 #include "core/machine_settings.h"
 #include "core/md5.h"
+#include "core/update.h"
 #include "media/upload.h"
 
 #include <GLFW/glfw3.h>
@@ -23,6 +24,7 @@
 #include <sstream>
 #include <filesystem>
 #include <cctype>
+#include <ctime>
 #include <map>
 
 namespace lumen {
@@ -386,6 +388,79 @@ void App::setOperatorMode(bool on) {
 
 // ---------------------------------------------------------------- licence
 
+// ---- automatic updates (Ajuda → Atualizações)
+
+bool App::updatesAutomatic() const { return machineSettingInt("updateCheck", 1) != 0; }
+
+void App::setUpdatesAutomatic(bool on) {
+  setMachineSetting("updateCheck", on ? 1 : 0);
+  if (on) nextUpdateCheck_ = glfwGetTime(); // look now
+}
+
+void App::checkForUpdates() {
+  if (updater_) updater_->check(glfwGetTime());
+}
+
+std::string App::selfUpdateBlocker() const {
+  std::string why;
+  return platform::canSelfUpdate(&why) ? std::string() : why;
+}
+
+void App::updateNow() {
+  if (!updater_ || !selfUpdateBlocker().empty()) return;
+  const auto st = updater_->status();
+  installWhenReady_ = true;
+  if (st.state == platform::Updater::State::Available || st.state == platform::Updater::State::Failed)
+    updater_->download();
+}
+
+// Every frame: the automatic look for a new version (20 s after the start, then
+// every 6 hours; 30 minutes after a failure, e.g. no network yet), and the
+// installation once "Atualizar agora" has its checked download.
+void App::tickUpdates(double now) {
+  if (!updater_) return;
+  using State = platform::Updater::State;
+  const auto st = updater_->status();
+  if (installWhenReady_ && !updater_->busy()) {
+    if (st.state == State::Ready) {
+      installWhenReady_ = false;
+      unlessUnsaved([this] { installUpdate(); }); // asks to save first, like quitting
+    } else if (st.state == State::Failed) {
+      installWhenReady_ = false; // the update window shows why
+    }
+  }
+  if (st.state == State::Failed && st.finishedAt > 0) nextUpdateCheck_ = std::min(nextUpdateCheck_, st.finishedAt + 30 * 60);
+  // The shop screen has no update window: someone with the PIN updates.
+  if (operatorMode || !updatesAutomatic() || updater_->busy() || now < nextUpdateCheck_) return;
+  nextUpdateCheck_ = now + 6 * 3600;
+  if (st.state == State::Idle || st.state == State::UpToDate || st.state == State::Failed) updater_->check(now);
+}
+
+// The installer runs (Windows asks for the administrator's permission), waits
+// for Lumen to close and opens it again: the same project, the outputs as now.
+void App::installUpdate() {
+  if (!updater_) return;
+  const auto st = updater_->status();
+  if (st.state != platform::Updater::State::Ready) return;
+  UpdateRelaunch r;
+  r.project = engine.project.filePath;
+  r.outputs = outputsOpen;
+  r.toVersion = st.info.version;
+  r.writtenAt = (long long)std::time(nullptr);
+  const std::string file = platform::toUtf8(platform::toPath(platform::settingsDir()) / "atualizacao.json");
+  platform::writeFile(file, relaunchToJson(r));
+  std::string err;
+  if (!platform::startUpdateInstaller(st.installer, err)) {
+    std::error_code ec;
+    std::filesystem::remove(platform::toPath(file), ec);
+    status(std::string(T("Atualização: ")) + err, true);
+    return;
+  }
+  std::printf("[update] instalando %s: o Lumen fecha e abre de novo\n", st.info.version.c_str());
+  std::fflush(stdout);
+  requestQuit = true; // unsaved changes were already asked about
+}
+
 void App::refreshLicense() {
   license_ = {};
   license_.machine = machineCode();
@@ -700,18 +775,35 @@ int App::run(const Options &opts) {
     return bad == 0 && n > 0 ? 0 : 2;
   }
   bool projectMissing = false;
-  if (!opts.projectPath.empty()) {
-    if (!openProject(opts.projectPath)) {
+  // Just updated: the project that was open before the installer ran.
+  std::string startProject = opts.projectPath;
+  UpdateRelaunch relaunch;
+  bool relaunched = false;
+  if (opts.frames == 0 && opts.quitAfter <= 0) {
+    const std::string file = platform::toUtf8(platform::toPath(platform::settingsDir()) / "atualizacao.json");
+    std::string text;
+    if (platform::readFile(file, text)) {
+      std::error_code ec;
+      std::filesystem::remove(platform::toPath(file), ec);
+      if (relaunchFromJson(text, relaunch)) {
+        const long long age = (long long)std::time(nullptr) - relaunch.writtenAt;
+        relaunched = age >= 0 && age < 30 * 60; // a leftover of an update that never ran is ignored
+      }
+      if (relaunched && startProject.empty()) startProject = relaunch.project;
+    }
+  }
+  if (!startProject.empty()) {
+    if (!openProject(startProject)) {
       newProject();
       checkRecovery();
       // Not there yet (a USB disk or network share mounted after logon):
       // tried again every 2 s for 2 minutes. Meanwhile nothing of the empty
       // project is launched (--launch put its test card on the shop screen).
       std::error_code ec;
-      if (!std::filesystem::exists(platform::toPath(opts.projectPath), ec)) {
-        pendingProject_ = opts.projectPath;
+      if (!std::filesystem::exists(platform::toPath(startProject), ec)) {
+        pendingProject_ = startProject;
         pendingUntil_ = glfwGetTime() + 120;
-        status(T("Aguardando o projeto (disco ainda não disponível): ") + opts.projectPath, true);
+        status(T("Aguardando o projeto (disco ainda não disponível): ") + startProject, true);
       }
       projectMissing = true;
     }
@@ -749,7 +841,17 @@ int App::run(const Options &opts) {
   }
   // Installation start-up (project settings), then the command line.
   outputsOpen = opts.openOutputs || engine.project.startOutputs ||
-                (operatorMode && !opts.noOutputs); // a shop computer starts with the screens on
+                (operatorMode && !opts.noOutputs) || // a shop computer starts with the screens on
+                (relaunched && relaunch.outputs);    // as they were before the update
+  if (relaunched) {
+    std::printf("[update] reaberto depois da atualização para %s\n", LUMEN_VERSION);
+    status(std::string(T("Lumen atualizado para a versão ")) + LUMEN_VERSION);
+  }
+  // Updates: not in the test runs (--frames, --quit-after), which stay offline.
+  if (opts.frames == 0 && opts.quitAfter <= 0) {
+    updater_ = std::make_unique<platform::Updater>(LUMEN_VERSION);
+    nextUpdateCheck_ = glfwGetTime() + 20; // after the start-up, when the network is up
+  }
   if (opts.outputControls && !engine.project.outputs.empty()) {
     showOutputControls = true;
     sel.outputId = engine.project.outputs.front().id;
@@ -796,6 +898,7 @@ int App::run(const Options &opts) {
   while (!requestQuit) {
     glfwPollEvents();
     double now = glfwGetTime();
+    tickUpdates(now);
     if (!pendingProject_.empty() && now >= pendingNextTry_) { // the start-up project, once its disk is there
       pendingNextTry_ = now + 2;
       std::error_code ec;

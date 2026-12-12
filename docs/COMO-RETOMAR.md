@@ -15,8 +15,10 @@ O que só você tem são as licenças (a chave privada).
 
 Cuidados:
 
-- **GitHub:** deixe o repositório **privado** (Settings → General → Danger Zone → Change visibility →
-  Make private). Ative a verificação em duas etapas da conta e guarde os códigos de recuperação.
+- **GitHub:** o repositório fica **público**: a atualização automática do Lumen baixa as versões
+  novas da página de Releases, e isso só funciona sem login. Se um dia torná-lo privado, os Lumens
+  instalados deixam de encontrar versões novas. Ative a verificação em duas etapas da conta e guarde
+  os códigos de recuperação: quem entrar na sua conta poderia publicar uma "versão" para as lojas.
 - **Cópia do código:** no GitHub, botão verde **Code → Download ZIP**. Faça isso de vez em quando,
   por exemplo a cada versão nova.
 - **Licenças:** toda vez que emitir licenças novas, o `licencas-emitidas.csv` muda. Atualize a cópia
@@ -64,8 +66,13 @@ Não há como recuperá-la. O caminho é trocar o par de chaves:
 
 ## 5. Se perder o acesso ao GitHub
 
-Use a cópia `.zip` do código. Crie um repositório novo (de preferência privado), envie o conteúdo
-do zip e comece a sessão do Claude por ele. Tudo o que o repositório precisa está no zip.
+Use a cópia `.zip` do código. Crie um repositório novo (público, por causa da atualização
+automática), envie o conteúdo do zip e comece a sessão do Claude por ele. Tudo o que o repositório
+precisa está no zip.
+
+Atenção: os Lumens já instalados procuram versões novas no endereço antigo (ele está no código, em
+`src/core/update.h`). Com o repositório novo, troque esse endereço, publique uma versão e instale-a
+à mão uma vez em cada computador; daí em diante eles se atualizam pelo repositório novo.
 
 ## 6. Sem o Claude
 

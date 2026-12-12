@@ -95,6 +95,24 @@ Ordem pensada para **videomapping** e **instalações interativas**.
 - *Seek* preciso de vídeo e áudio (também por OSC: `/lumen/layer/<l>/time`)
 - Testes de integração no CI (`scripts/test-integration.sh`)
 
+## ✅ v0.10.53 — atualização automática
+- **Ajuda → Atualizações:** o Lumen procura a versão mais nova na página de Releases do GitHub (ao
+  abrir e a cada 6 horas; dá para desligar) e mostra **Versão nova: x.y.z** na barra.
+- **Atualizar agora**, um clique: baixa o instalador, confere o tamanho e o SHA-512 publicados (um
+  arquivo incompleto ou trocado é recusado), pergunta se quer salvar o projeto, fecha, instala e abre
+  de novo no mesmo projeto, com as saídas como estavam. O Windows pede a permissão de administrador.
+  Nada é instalado sem o clique; no Modo Operador não aparece nada.
+- O instalador ganhou o modo de atualização (`/S /UPDATE`): espera o Lumen fechar, mantém as escolhas
+  da primeira instalação (atalho na área de trabalho, arquivos .lumen) e abre o Lumen no fim, sem
+  administrador.
+- A versão portátil e a interna com ASIO não se atualizam sozinhas (a ASIO seria trocada pela versão
+  sem ASIO): mostram o botão da página de downloads.
+- Linha de comando: `lumen-console --update-check` (baixa e confere a versão publicada) e
+  `--update-install` (instala a versão publicada).
+- Cada versão publicada no GitHub leva o `lumen-update.json` e o instalador. Depois de publicar, o
+  GitHub testa num Windows de verdade: o Lumen baixa e confere a versão publicada, instala no modo de
+  atualização e abre de novo.
+
 ## ✅ v0.10.52
 - **Win+D (mostrar a área de trabalho) não tira mais a imagem dos projetores.** O Windows minimizava
   as janelas das saídas e, ao voltar para o Lumen, só a janela dele voltava: o projetor ficava com a

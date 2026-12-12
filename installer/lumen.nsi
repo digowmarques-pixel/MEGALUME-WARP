@@ -1,10 +1,15 @@
 ; Lumen installer (NSIS 3). Builds on Windows (CI) or Linux (apt install nsis):
-;   makensis -DVERSION=0.10.52 -DSRCDIR=path\to\Lumen -DOUTFILE=Lumen-setup.exe installer/lumen.nsi
+;   makensis -DVERSION=0.10.53 -DSRCDIR=path\to\Lumen -DOUTFILE=Lumen-setup.exe installer/lumen.nsi
 ; SRCDIR is the packaged folder (lumen.exe, DLLs, effects, examples, docs).
+; Lumen's automatic update runs it as "setup.exe /S /UPDATE": silent, waiting
+; for Lumen to close, keeping the shortcut and file choices of the first
+; install, and opening Lumen again at the end.
 
 Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
+!include "LogicLib.nsh"
+!include "FileFunc.nsh"
 
 !ifndef VERSION
   !define VERSION "0.0.0"
@@ -17,6 +22,7 @@ Unicode true
 !endif
 
 !define APP "Lumen"
+Var UpdateMode ; 1 when started by Lumen's automatic update
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Lumen"
 
 Name "${APP} ${VERSION}"
@@ -75,6 +81,14 @@ Function ${un}WaitLumenClosed
   StrCmp $0 1 busy
   Return
   busy:
+  ; An update: Lumen is closing by itself; give it up to a minute.
+  ${If} $UpdateMode == 1
+    IntOp $3 $3 + 1
+    ${If} $3 < 120
+      Sleep 500
+      Goto check
+    ${EndIf}
+  ${EndIf}
   MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION $(StillRunning) IDRETRY check
   Abort
 FunctionEnd
@@ -105,7 +119,23 @@ Function .onInit
   ReadRegStr $0 HKLM "Software\${APP}" "InstallDir"
   StrCmp $0 "" +2
     StrCpy $INSTDIR $0
+  StrCpy $UpdateMode 0
+  StrCpy $3 0
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "/UPDATE" $R1
+  ${IfNot} ${Errors}
+    StrCpy $UpdateMode 1
+  ${EndIf}
   !insertmacro MUI_LANGDLL_DISPLAY
+FunctionEnd
+
+; After an automatic update: Lumen again, as the user (not as administrator),
+; and it reopens the project it had (see App::run).
+Function .onInstSuccess
+  ${If} $UpdateMode == 1
+    Exec '"$WINDIR\explorer.exe" "$INSTDIR\lumen.exe"'
+  ${EndIf}
 FunctionEnd
 
 Function un.onInit
@@ -145,10 +175,20 @@ Section "Lumen" SecMain
 SectionEnd
 
 Section "$(SecDesktop)" SecDesk
+  ; An update keeps the first install's choice: the shortcut only if it is there.
+  ${If} $UpdateMode == 1
+  ${AndIfNot} ${FileExists} "$DESKTOP\Lumen.lnk"
+    Return
+  ${EndIf}
   CreateShortcut "$DESKTOP\Lumen.lnk" "$INSTDIR\lumen.exe" "" "$INSTDIR\lumen.ico"
 SectionEnd
 
 Section "$(SecAssoc)" SecAssocFiles
+  ${If} $UpdateMode == 1 ; only if .lumen files were already Lumen's
+    ReadRegStr $0 HKLM "Software\Classes\.lumen" ""
+    StrCmp $0 "Lumen.Project" +2
+      Return
+  ${EndIf}
   WriteRegStr HKLM "Software\Classes\.lumen" "" "Lumen.Project"
   WriteRegStr HKLM "Software\Classes\Lumen.Project" "" "$(ProjectType)"
   WriteRegStr HKLM "Software\Classes\Lumen.Project\DefaultIcon" "" "$INSTDIR\lumen.ico"

@@ -43,7 +43,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: release-zips
-          path: dist/*.zip
+          path: |
+            dist/*.zip
+            dist/*.exe
+            dist/lumen-update.json
           retention-days: 7
 
   # The packages on a real Windows: the program starts, the installer installs,
@@ -76,6 +79,15 @@ jobs:
           if (-not (Test-Path C:\LumenTeste\lumen.exe)) { throw 'lumen.exe was not installed' }
           & C:\LumenTeste\lumen-console.exe --help | Out-Null
           if ($LASTEXITCODE -ne 0) { throw "installed lumen-console --help returned $LASTEXITCODE" }
+
+      - name: Update manifest matches the installer
+        shell: pwsh
+        run: |
+          $m = Get-Content dist\lumen-update.json -Raw | ConvertFrom-Json
+          $setup = Get-Item "dist\Lumen-$($m.version)-setup.exe"
+          $hash = (Get-FileHash $setup.FullName -Algorithm SHA512).Hash.ToLower()
+          if ($hash -ne $m.sha512 -or $setup.Length -ne $m.size) { throw "manifest does not match $($setup.Name)" }
+          if (-not $m.url.EndsWith("/v$($m.version)/$($setup.Name)")) { throw "manifest url: $($m.url)" }
 
       - name: Licence generator refuses without the real key
         shell: pwsh
@@ -117,6 +129,8 @@ jobs:
             echo "- **Lumen-$V-windows-x64.zip**: o mesmo programa, sem instalar."
             echo "- **Lumen-gerador-de-licencas-$V.zip**: o gerador de licenças, só para o autor (precisa"
             echo "  do seu lumen-chave-privada.txt ao lado; veja LEIA-LICENCAS.txt)."
+            echo "- **Lumen-$V-setup.exe** e **lumen-update.json**: usados pela atualização automática"
+            echo "  do Lumen (Ajuda → Atualizações); não precisa baixar."
             echo
             awk -v h="## ✅ v$V" 'index($0, h) == 1 { on = 1; next } on && /^## / { exit } on' docs/ROADMAP.md
           } > notes.md
@@ -127,4 +141,58 @@ jobs:
           else
             gh release create "v$V" --title "Lumen $V" --notes-file notes.md --target "$GITHUB_SHA"
           fi
-          gh release upload "v$V" dist/*.zip --clobber
+          gh release upload "v$V" dist/*.zip dist/*.exe --clobber
+          # The manifest last: it points at the installer uploaded above.
+          gh release upload "v$V" dist/lumen-update.json --clobber
+
+  # The published release through Lumen's own updater, on a real Windows:
+  # the manifest and installer come from GitHub (WinHTTP, redirects, SHA-512),
+  # the installer runs in update mode and opens Lumen again.
+  update-live:
+    needs: [package, publish]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-zips
+          path: dist
+
+      - name: Install this version
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist -Filter 'Lumen-*-setup.exe' | Select-Object -First 1
+          Start-Process -Wait -FilePath $setup.FullName -ArgumentList '/S', '/D=C:\LumenTeste'
+          if (-not (Test-Path C:\LumenTeste\lumen.exe)) { throw 'lumen.exe was not installed' }
+
+      - name: Lumen downloads and checks the published version
+        shell: pwsh
+        run: |
+          & C:\LumenTeste\lumen-console.exe --update-check
+          if ($LASTEXITCODE -ne 0) { throw "--update-check returned $LASTEXITCODE" }
+
+      - name: Lumen installs it in update mode and opens again
+        shell: pwsh
+        run: |
+          & C:\LumenTeste\lumen-console.exe --update-install
+          if ($LASTEXITCODE -ne 0) { throw "--update-install returned $LASTEXITCODE" }
+          # The installer waits for Lumen, replaces the files and starts lumen.exe again.
+          $deadline = (Get-Date).AddMinutes(4)
+          do {
+            Start-Sleep -Seconds 3
+            $setupRunning = Get-Process | Where-Object { $_.Name -like 'Lumen-*-setup' }
+          } while ($setupRunning -and (Get-Date) -lt $deadline)
+          if ($setupRunning) { throw 'the installer did not finish' }
+          if (-not (Test-Path C:\LumenTeste\lumen.exe)) { throw 'lumen.exe is gone after the update' }
+          $deadline = (Get-Date).AddSeconds(60)
+          do {
+            Start-Sleep -Seconds 2
+            $lumen = Get-Process -Name lumen -ErrorAction SilentlyContinue
+          } while (-not $lumen -and (Get-Date) -lt $deadline)
+          if ($lumen) {
+            Write-Host 'Lumen opened again after the update.'
+            $lumen | Stop-Process -Force
+          } else {
+            # This machine has no desktop to open a window on, possibly: not a failure of the update.
+            Write-Host '::warning::lumen.exe did not reopen on the test machine'
+          }
+          exit 0

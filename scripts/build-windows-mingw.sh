@@ -15,7 +15,8 @@ CXX=${CXX:-x86_64-w64-mingw32-g++-posix}
 # committed). Switching it on or off needs FORCE=1 (asio_out.cpp changes).
 if [ -n "$ASIO_SDK" ]; then
   [ -f "$ASIO_SDK/common/asio.h" ] || { echo "ASIO_SDK: $ASIO_SDK/common/asio.h not found"; exit 2; }
-  EXTRA_CXXFLAGS="$EXTRA_CXXFLAGS -DLUMEN_ASIO -I$ASIO_SDK/common -I$ASIO_SDK/host -I$ASIO_SDK/host/pc"
+  # The SDK's root too: from 2.3.5 its own files include "host/pc/asiolist.h".
+  EXTRA_CXXFLAGS="$EXTRA_CXXFLAGS -DLUMEN_ASIO -I$ASIO_SDK -I$ASIO_SDK/common -I$ASIO_SDK/host -I$ASIO_SDK/host/pc"
 fi
 mkdir -p "$OUT/obj" "$OUT/Lumen"
 CXXFLAGS="-std=c++20 -O2 -Wall -Wno-unused-parameter -DNOMINMAX -DWIN32_LEAN_AND_MEAN -DGLFW_INCLUDE_NONE -DLUMEN_VERSION=\"$(grep -oP 'project\(Lumen VERSION \K[0-9.]+' "$ROOT/CMakeLists.txt")\" \
@@ -46,7 +47,7 @@ touch "$OUT/.stamp"
 if [ -n "$ASIO_SDK" ]; then
   for f in common/asio.cpp host/asiodrivers.cpp host/pc/asiolist.cpp; do
     o="$OUT/obj/asiosdk_$(basename "$f").o"
-    $CXX -O2 -w -I"$ASIO_SDK/common" -I"$ASIO_SDK/host" -I"$ASIO_SDK/host/pc" -c "$ASIO_SDK/$f" -o "$o"
+    $CXX -O2 -w -I"$ASIO_SDK" -I"$ASIO_SDK/common" -I"$ASIO_SDK/host" -I"$ASIO_SDK/host/pc" -c "$ASIO_SDK/$f" -o "$o"
     OBJS="$OBJS $o"
   done
 fi
@@ -56,12 +57,12 @@ OBJS="$OBJS $OUT/obj/lumen_rc.o"
 LINK_LIBS=""
 $CXX -o "$OUT/Lumen/lumen.exe" $OBJS -mwindows -static-libgcc -static-libstdc++ -Wl,-Bstatic -lwinpthread -Wl,-Bdynamic \
   -L"$GLFW/lib-mingw-w64" -lglfw3 -L"$FF/lib" -lavformat -lavdevice -lavcodec -lswscale -lswresample -lavutil $EXTRA_LIBS \
-  -lopengl32 -lgdi32 -lws2_32 -lcomdlg32 -lshell32 -lole32 -loleaut32 -lwinmm -luuid \
+  -lopengl32 -lgdi32 -lws2_32 -lcomdlg32 -lshell32 -lole32 -loleaut32 -lwinmm -luuid -lwinhttp \
   -ld3d11 -ldxgi -ld3d9 -lversion -lcomctl32 -lshlwapi -lpsapi
 # Same program as a console application: shows the log live (diagnostics).
 $CXX -o "$OUT/Lumen/lumen-console.exe" $OBJS -mconsole -static-libgcc -static-libstdc++ -Wl,-Bstatic -lwinpthread -Wl,-Bdynamic \
   -L"$GLFW/lib-mingw-w64" -lglfw3 -L"$FF/lib" -lavformat -lavdevice -lavcodec -lswscale -lswresample -lavutil $EXTRA_LIBS \
-  -lopengl32 -lgdi32 -lws2_32 -lcomdlg32 -lshell32 -lole32 -loleaut32 -lwinmm -luuid \
+  -lopengl32 -lgdi32 -lws2_32 -lcomdlg32 -lshell32 -lole32 -loleaut32 -lwinmm -luuid -lwinhttp \
   -ld3d11 -ldxgi -ld3d9 -lversion -lcomctl32 -lshlwapi -lpsapi
 cp "$FF"/bin/*.dll "$OUT/Lumen/"
 # The HAP converter runs ffmpeg in its own process (same LGPL build, same DLLs).
@@ -75,4 +76,6 @@ cp "$ROOT/README.md" "$OUT/Lumen/"
 # The "ASIO compatible" logo from the SDK is shown wherever ASIO is set up (Steinberg's terms).
 rm -f "$OUT/Lumen/asio-logo.png"
 [ -n "$ASIO_SDK" ] && cp "$ASIO_SDK/Steinberg ASIO Logo Artwork/ASIO-compatible-logo-Steinberg-TM-BW.png" "$OUT/Lumen/asio-logo.png"
+# The internal ASIO build carries what it is (test only, not to be handed out, no self-update).
+[ -n "$ASIO_SDK" ] && cp "$ROOT/assets/LEIA-ASIO.txt" "$OUT/Lumen/LEIA-ASIO.txt"
 echo "built $OUT/Lumen/lumen.exe"

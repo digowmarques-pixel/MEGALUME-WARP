@@ -18,6 +18,7 @@
 #include "ui/i18n.h"
 #include "core/parallel.h"
 #include "core/license.h"
+#include "core/update.h"
 #include "engine/monitors.h"
 #include <atomic>
 #include <thread>
@@ -1537,7 +1538,78 @@ static void testMonitors() {
   CHECK(!windowReachable(100, 100, 800, {}));      // no screens at all
 }
 
+// Automatic updates: which version is newer, which addresses are accepted, and
+// that a damaged or swapped download is refused.
+static void testUpdate() {
+  CHECK(isNewerVersion("0.10.53", "0.10.52"));
+  CHECK(isNewerVersion("0.10.10", "0.10.9")); // numbers, not text
+  CHECK(isNewerVersion("1.0", "0.10.52"));
+  CHECK(!isNewerVersion("0.10.52", "0.10.52"));
+  CHECK(!isNewerVersion("0.10.51", "0.10.52")); // never back to an older one
+  CHECK(compareVersions("1.0", "1.0.0") == 0);
+  CHECK(!isNewerVersion("abc", "0.1") && !isNewerVersion("9.9.9", "x") && !isNewerVersion("1..2", "1.1"));
+
+  const std::string base = "https://github.com/digowmarques-pixel/MEGALUME-WARP/releases/download/";
+  CHECK(trustedUpdateUrl(base + "v0.10.53/Lumen-0.10.53-setup.exe"));
+  CHECK(trustedUpdateUrl("https://github.com/digowmarques-pixel/megalume-warp/releases/download/v1/x.exe"));
+  CHECK(!trustedUpdateUrl("http://github.com/digowmarques-pixel/MEGALUME-WARP/releases/download/v1/x.exe"));
+  CHECK(!trustedUpdateUrl("https://github.com/outra-pessoa/MEGALUME-WARP/releases/download/v1/x.exe"));
+  CHECK(!trustedUpdateUrl("https://github.com.example.com/digowmarques-pixel/MEGALUME-WARP/releases/download/v1/x.exe"));
+  CHECK(!trustedUpdateUrl(base + "v1/../../x.exe"));
+  CHECK(!trustedUpdateUrl(base + "v1/sub/x.exe"));
+  CHECK(!trustedUpdateUrl(base + "v1/x.exe?redirect=evil"));
+  CHECK(!trustedUpdateUrl(base + "v1/"));
+  CHECK(!trustedUpdateUrl(base));
+
+  CHECK(sha512Hex("abc", 3) == "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a"
+                               "2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f");
+
+  const std::string installer = "MZ pretend installer bytes";
+  UpdateInfo u;
+  u.version = "0.10.53";
+  u.url = base + "v0.10.53/Lumen-0.10.53-setup.exe";
+  u.sha512 = sha512Hex(installer.data(), installer.size());
+  u.size = (long long)installer.size();
+  u.notes = "Atualização automática — ação";
+  UpdateInfo back;
+  std::string err;
+  CHECK(parseUpdateManifest(makeUpdateManifest(u), back, err));
+  CHECK(back.version == u.version && back.url == u.url && back.sha512 == u.sha512 && back.size == u.size && back.notes == u.notes);
+  CHECK(verifyUpdateFile(installer, back, err));
+  CHECK(!verifyUpdateFile(installer.substr(1), back, err));     // cut short
+  std::string swapped = installer;
+  swapped[3] = 'X';
+  CHECK(!verifyUpdateFile(swapped, back, err) && !err.empty()); // same size, other content
+
+  UpdateInfo bad = u;
+  bad.url = "https://example.com/Lumen-setup.exe";
+  CHECK(!parseUpdateManifest(makeUpdateManifest(bad), back, err));
+  bad = u;
+  bad.sha512 = "1234";
+  CHECK(!parseUpdateManifest(makeUpdateManifest(bad), back, err));
+  bad = u;
+  bad.size = 0;
+  CHECK(!parseUpdateManifest(makeUpdateManifest(bad), back, err));
+  bad = u;
+  bad.version = "nova";
+  CHECK(!parseUpdateManifest(makeUpdateManifest(bad), back, err));
+  CHECK(!parseUpdateManifest("<html>Not Found</html>", back, err));
+  CHECK(!parseUpdateManifest("[1,2]", back, err));
+  CHECK(!parseUpdateManifest("{\"version\": 5}", back, err));
+
+  UpdateRelaunch r;
+  r.project = "C:\\Shows\\Loja Centro.lumen";
+  r.outputs = true;
+  r.toVersion = "0.10.53";
+  r.writtenAt = 1700000000;
+  UpdateRelaunch r2;
+  CHECK(relaunchFromJson(relaunchToJson(r), r2));
+  CHECK(r2.project == r.project && r2.outputs && r2.toVersion == "0.10.53" && r2.writtenAt == 1700000000);
+  CHECK(!relaunchFromJson("", r2) && !relaunchFromJson("not json", r2));
+}
+
 int main() {
+  testUpdate();
   testMonitors();
   testLicense();
   testProductionReview();

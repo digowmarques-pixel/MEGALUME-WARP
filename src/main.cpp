@@ -3,11 +3,14 @@
 #include "media/convert.h"
 #include "media/decoder.h"
 #include "platform/platform.h"
+#include "core/update.h"
 
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -56,6 +59,8 @@ static void usage() {
       "  --operator              abre no Modo Operador (loja)\n"
       "  --machine-code          mostra o código desta máquina (para pedir a licença) e sai\n"
       "  --license ARQUIVO       ativa a licença (.lumenlic) neste computador e sai\n"
+      "  --update-check          baixa e confere a versão publicada no GitHub (não instala) e sai\n"
+      "  --update-install        instala a versão publicada no GitHub (mesmo que seja a mesma) e sai\n"
       "  --sync-upload           envia os quadros à GPU sem PBO (comparação / driver com problema)\n"
       "  --role main|backup      máquina principal ou reserva (sem salvar a configuração)\n"
       "  --sync-peer IP[:PORTA]  a outra máquina (vazio = broadcast na rede)\n"
@@ -76,6 +81,51 @@ static void usage() {
       "  --convert-hap ARQ...    converte vídeos para HAP (ao lado do original) e sai\n"
       "  --hap-variant V         hap (padrão), q ou alpha, para --convert-hap\n",
       LUMEN_VERSION);
+}
+
+// --update-check / --update-install: the published version, downloaded and
+// checked like Ajuda → Atualizações does (support over the phone, scripts,
+// and the release workflow's test on a real Windows).
+static int updateCommand(bool install) {
+  using namespace lumen;
+  std::string text, err;
+  UpdateInfo u;
+  if (!platform::httpGet(kUpdateManifestUrl, text, err, 1 << 20) || !parseUpdateManifest(text, u, err)) {
+    std::fprintf(stderr, "Atualização: %s\n", err.c_str());
+    return 1;
+  }
+  std::printf("Versão publicada: %s (esta: %s)%s\n", u.version.c_str(), LUMEN_VERSION,
+              isNewerVersion(u.version, LUMEN_VERSION) ? " - há versão nova" : "");
+  std::string data;
+  if (!platform::httpGet(u.url, data, err, size_t(u.size) + 4096) || !verifyUpdateFile(data, u, err)) {
+    std::fprintf(stderr, "Atualização: %s\n", err.c_str());
+    return 1;
+  }
+  std::printf("Instalador baixado e conferido (%lld bytes, SHA-512 ok).\n", u.size);
+  if (!install) return 0;
+  std::string why;
+  if (!platform::canSelfUpdate(&why)) {
+    std::fprintf(stderr, "Atualização: %s\n", why.c_str());
+    return 1;
+  }
+  std::error_code ec;
+  const auto dir = std::filesystem::temp_directory_path(ec) / "Lumen-atualizacao";
+  std::filesystem::create_directories(dir, ec);
+  const std::string setup = platform::toUtf8(dir / ("Lumen-" + u.version + "-setup.exe"));
+  if (!platform::writeFile(setup, data)) {
+    std::fprintf(stderr, "Atualização: não foi possível gravar %s\n", setup.c_str());
+    return 1;
+  }
+  UpdateRelaunch r; // no project: Lumen opens empty (or recovers its autosave)
+  r.toVersion = u.version;
+  r.writtenAt = (long long)std::time(nullptr);
+  platform::writeFile(platform::toUtf8(platform::toPath(platform::settingsDir()) / "atualizacao.json"), relaunchToJson(r));
+  if (!platform::startUpdateInstaller(setup, err)) {
+    std::fprintf(stderr, "Atualização: %s\n", err.c_str());
+    return 1;
+  }
+  std::printf("Instalando %s: o Lumen abre sozinho no fim.\n", u.version.c_str());
+  return 0;
 }
 
 #ifdef _WIN32
@@ -111,6 +161,8 @@ int main(int argc, char **argv) {
     };
     if (a == "-h" || a == "--help") { usage(); return 0; }
     else if (a == "--machine-code") { std::printf("%s\n", lumen::machineCode().c_str()); return 0; }
+    else if (a == "--update-check") return updateCommand(false);
+    else if (a == "--update-install") return updateCommand(true);
     else if (a == "--license") { // installation by a script, or support over the phone
       std::string text;
       if (!lumen::platform::readFile(next(), text)) { std::fprintf(stderr, "não foi possível ler o arquivo\n"); return 2; }

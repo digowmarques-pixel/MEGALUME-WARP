@@ -67,8 +67,10 @@ cmake -S . -B build && cmake --build build -j && ./build/lumen_tests && bash scr
 7. Conferir: Wine `--help` dá 0; `strings lumen.exe | grep V`; nenhum arquivo de chave privada nos zips.
 8. Commit e `git push -u origin main`. O push dispara o workflow `release`
    (`.github/workflows/release.yml`): ele compila os pacotes públicos e o gerador de licenças,
-   testa num Windows real e publica tudo na página **Releases** do GitHub (release `vV`). Confira se a
-   execução terminou bem (`gh api repos/digowmarques-pixel/megalume-warp/actions/runs`). A versão ASIO
+   testa num Windows real e publica tudo na página **Releases** do GitHub (release `vV`), com o
+   `Lumen-V-setup.exe` e o `lumen-update.json` da atualização automática; depois o job `update-live`
+   atualiza um Lumen instalado pelo próprio atualizador, num Windows. Confira se a execução terminou
+   bem (`gh api repos/digowmarques-pixel/megalume-warp/actions/runs`). A versão ASIO
    não sai no GitHub (o SDK não fica no repositório): só a entrega direta.
 9. Entregar os três `.zip` ao dono como arquivos para baixar. **Ele não consegue baixar `.exe` solto:
    sempre `.zip`.** Arquivos fora da pasta do repositório às vezes não baixam: copie-os para
@@ -97,4 +99,9 @@ cmake -S . -B build && cmake --build build -j && ./build/lumen_tests && bash scr
 - Atalhos com Ctrl são lidos dos eventos de tecla (`chord()` em `src/app.cpp`), não do estado do quadro.
 - Modo Operador: a loja pode ligar/reabrir as telas, nunca desligar; sair pede o PIN.
 - Avaliação de 30 dias; depois, só a marca d'água nas saídas — o show nunca para.
+- Atualização automática (0.10.53): avisa e instala só com um clique (Ajuda → Atualizações); nunca
+  sozinha, nunca no Modo Operador. Vem da página de Releases deste repositório, que por isso fica
+  **público** (decisão do dono). O endereço está em `src/core/update.h`; a lógica (versão, endereço
+  aceito, SHA-512) em `src/core/update.cpp`, o download e o instalador em `src/platform/updater.cpp`,
+  o modo `/S /UPDATE` em `installer/lumen.nsi`. Portátil e ASIO não se atualizam sozinhas.
 - Gravações duráveis com `.bak` (`platform::writeFile`); diálogos de arquivo não congelam o show.

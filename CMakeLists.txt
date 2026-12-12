@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(Lumen VERSION 0.10.52 LANGUAGES C CXX)
+project(Lumen VERSION 0.10.53 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -92,7 +92,8 @@ set(LUMEN_ASIO_SDK "" CACHE PATH "Steinberg ASIO SDK folder (optional, Windows)"
 if(WIN32 AND LUMEN_ASIO_SDK)
   add_library(asiosdk STATIC ${LUMEN_ASIO_SDK}/common/asio.cpp ${LUMEN_ASIO_SDK}/host/asiodrivers.cpp
                              ${LUMEN_ASIO_SDK}/host/pc/asiolist.cpp)
-  target_include_directories(asiosdk PUBLIC ${LUMEN_ASIO_SDK}/common ${LUMEN_ASIO_SDK}/host ${LUMEN_ASIO_SDK}/host/pc)
+  # The SDK's root too: from 2.3.5 its own files include "host/pc/asiolist.h".
+  target_include_directories(asiosdk PUBLIC ${LUMEN_ASIO_SDK} ${LUMEN_ASIO_SDK}/common ${LUMEN_ASIO_SDK}/host ${LUMEN_ASIO_SDK}/host/pc)
   target_compile_definitions(asiosdk PUBLIC LUMEN_ASIO)
   target_link_libraries(asiosdk PUBLIC ole32 advapi32 user32)
   if(MSVC)
@@ -145,6 +146,7 @@ add_library(lumen_core OBJECT
   src/io/serial.cpp
   src/core/md5.cpp
   src/core/license.cpp
+  src/core/update.cpp
   src/core/crypto.cpp
   src/core/crypto_ed25519.cpp
   src/core/timecode.cpp
@@ -159,6 +161,7 @@ add_library(lumen_core OBJECT
   src/ui/icons.cpp
   src/platform/platform.cpp
   src/platform/process.cpp
+  src/platform/updater.cpp
   src/media/convert.cpp)
 
 target_include_directories(lumen_core PUBLIC
@@ -179,7 +182,7 @@ endif()
 target_compile_definitions(lumen_core PUBLIC GLFW_INCLUDE_NONE LUMEN_VERSION="${PROJECT_VERSION}" LUMEN_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 
 if(WIN32)
-  target_link_libraries(lumen_core PUBLIC ws2_32 comdlg32 shell32 ole32)
+  target_link_libraries(lumen_core PUBLIC ws2_32 comdlg32 shell32 ole32 winhttp)
   target_compile_definitions(lumen_core PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
   if(MSVC)
     target_compile_options(lumen_core PUBLIC /W3 /utf-8)
@@ -243,6 +246,7 @@ if(LUMEN_BUILD_TESTS)
     src/core/isf.cpp
     src/core/blob.cpp
     src/core/md5.cpp
+    src/core/update.cpp
     src/core/license.cpp
     src/core/crypto.cpp
     src/core/crypto_ed25519.cpp

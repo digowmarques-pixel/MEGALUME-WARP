@@ -110,7 +110,7 @@ código compila para Windows: `./scripts/check-windows-mingw.sh`.
 O instalador (NSIS, também roda no Linux com `sudo apt install nsis`):
 
 ```bash
-cd installer && makensis -DVERSION=0.10.52 -DSRCDIR=../build-mingw/Lumen -DOUTFILE=../Lumen-0.10.52-setup.exe lumen.nsi
+cd installer && makensis -DVERSION=0.10.53 -DSRCDIR=../build-mingw/Lumen -DOUTFILE=../Lumen-0.10.53-setup.exe lumen.nsi
 ```
 
 ## Compilar no Linux (desenvolvimento)
@@ -150,6 +150,17 @@ computador da loja ligar direto nessa tela, com as saídas no projetor/TV. No al
 (vermelho) liga a imagem nos projetores quando estão desligadas; com as telas ligadas o botão fica
 verde, **Reabrir telas**: se um projetor mostrar a área de trabalho do Windows, um toque devolve a
 imagem.
+
+### Atualizações
+
+*Ajuda → Atualizações...* mostra a versão instalada e procura a mais nova na página de Releases do
+GitHub (sozinho ao abrir o Lumen e a cada 6 horas, se a opção estiver marcada). Quando há versão
+nova, aparece **Versão nova: x.y.z** na barra. **Atualizar agora** baixa o instalador, confere o
+tamanho e o SHA-512 publicados, pergunta se quer salvar o projeto, fecha o Lumen, instala (o Windows
+pede a permissão de administrador) e abre de novo no mesmo projeto, com as saídas como estavam.
+Nada é instalado sem esse clique. A versão portátil (sem instalar) e a versão interna com ASIO não
+se atualizam sozinhas: elas mostram o botão da página de downloads. No Modo Operador não aparece
+nada: quem tem o PIN atualiza.
 
 ### Licença
 
@@ -239,6 +250,8 @@ lumen --diagnose          # relatório do sistema
 lumen show.lumen --role backup --sync-peer 192.168.10.1   # máquina reserva
 lumen show.lumen --outputs --show-mode   # instalação: abre as saídas com a edição travada
 lumen --check-effects     # compila todos os shaders ISF da pasta effects
+lumen-console --update-check     # baixa e confere a versão publicada no GitHub (não instala)
+lumen-console --update-install   # instala a versão publicada (suporte por telefone, scripts)
 ```
 
 As opções `--frames`/`--screenshot-*` servem para testes automáticos (o CI usa).

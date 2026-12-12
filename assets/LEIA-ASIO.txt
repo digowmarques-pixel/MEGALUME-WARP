@@ -1,0 +1,22 @@
+LUMEN — VERSÃO INTERNA COM ASIO® (SÓ PARA TESTE)
+================================================
+
+Esta cópia do Lumen tem a saída de áudio ASIO® (placas de som profissionais, latência baixa).
+Ela é para teste interno e NÃO deve ser entregue a clientes nem publicada:
+
+  * O ASIO usa o SDK da Steinberg pela licença proprietária dela. Antes de distribuir uma versão
+    com ASIO, o contrato da Steinberg precisa estar assinado pelos dois lados (veja
+    docs\ASIO-LICENCA.md). As versões públicas (GitHub, instalador) saem sem ASIO e funcionam
+    igual com o áudio do Windows (WASAPI).
+  * Esta cópia não se atualiza sozinha: a atualização automática instalaria a versão pública,
+    sem ASIO. Para a próxima versão interna, peça uma build ASIO nova.
+
+COMO USAR
+  1. Instale o driver ASIO da sua placa de som (do site do fabricante).
+  2. No Lumen: Projeto > Áudio > saída ASIO, escolha o driver e os canais.
+  3. Se o driver não abrir, o Lumen usa o dispositivo de áudio padrão do Windows e mostra o motivo.
+
+O logo "ASIO compatible" (asio-logo.png, nesta pasta) aparece onde o ASIO é configurado e em
+Ajuda > Sobre o Lumen, como a licença da Steinberg pede.
+
+ASIO is a registered trademark of Steinberg Media Technologies GmbH.

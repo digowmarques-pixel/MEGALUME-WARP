@@ -24,6 +24,12 @@ bool loadAsioDriver(char *name);
 
 namespace lumen {
 
+// The SDK's integer: long up to 2.3.3, ASIOInt32 (an int) from 2.3.5. Taken
+// from its own callback type, so either version compiles.
+template <typename> struct AsioFirstArg;
+template <typename R, typename A, typename... Rest> struct AsioFirstArg<R (*)(A, Rest...)> { using type = A; };
+using AsioLong = AsioFirstArg<decltype(ASIOCallbacks::bufferSwitch)>::type;
+
 // ASIO has one driver per process: the callbacks reach the open output through this.
 static std::atomic<AsioOutput::Impl *> gActive{nullptr};
 
@@ -35,13 +41,13 @@ struct AsioOutput::Impl {
   std::atomic<bool> running{false}, reset{false};
   Render render;
   int channels = 0, latencyMs = 0;
-  long bufferSize = 0;
+  AsioLong bufferSize = 0;
   bool postOutput = false;
   std::vector<ASIOBufferInfo> buffers;
   std::vector<ASIOSampleType> types;
   std::vector<float> mix; // interleaved, channels per frame
 
-  void fill(long index) {
+  void fill(AsioLong index) {
     const size_t frames = size_t(bufferSize);
     const int ch = channels;
     mix.assign(frames * size_t(ch), 0.0f);
@@ -102,11 +108,11 @@ struct AsioOutput::Impl {
   }
 };
 
-static void onBufferSwitch(long index, ASIOBool) {
+static void onBufferSwitch(AsioLong index, ASIOBool) {
   if (AsioOutput::Impl *a = gActive.load()) a->fill(index);
 }
 
-static ASIOTime *onBufferSwitchTimeInfo(ASIOTime *t, long index, ASIOBool direct) {
+static ASIOTime *onBufferSwitchTimeInfo(ASIOTime *t, AsioLong index, ASIOBool direct) {
   onBufferSwitch(index, direct);
   return t;
 }
@@ -115,7 +121,7 @@ static void onSampleRateChanged(ASIOSampleRate) {
   if (AsioOutput::Impl *a = gActive.load()) a->reset = true; // reopened at our rate
 }
 
-static long onMessage(long selector, long value, void *, double *) {
+static AsioLong onMessage(AsioLong selector, AsioLong value, void *, double *) {
   switch (selector) {
   case kAsioSelectorSupported:
     return value == kAsioResetRequest || value == kAsioEngineVersion || value == kAsioResyncRequest ||
@@ -181,13 +187,13 @@ bool AsioOutput::start(const std::string &driver, int sampleRate, int maxChannel
     if (ASIOInit(&info) != ASE_OK) return fail(std::string("o driver ASIO não iniciou: ") + info.errorMessage, false);
     if (ASIOCanSampleRate(sampleRate) != ASE_OK || ASIOSetSampleRate(sampleRate) != ASE_OK)
       return fail("o driver ASIO não aceita " + std::to_string(sampleRate) + " Hz", true);
-    long ins = 0, outs = 0;
+    AsioLong ins = 0, outs = 0;
     ASIOGetChannels(&ins, &outs);
-    long minSize = 0, maxSize = 0, pref = 0, gran = 0;
+    AsioLong minSize = 0, maxSize = 0, pref = 0, gran = 0;
     ASIOGetBufferSize(&minSize, &maxSize, &pref, &gran);
-    a.channels = int(std::clamp<long>(outs, 0, maxChannels));
+    a.channels = int(std::clamp<AsioLong>(outs, 0, AsioLong(maxChannels)));
     if (a.channels <= 0) return fail("o driver ASIO não tem saídas", true);
-    a.bufferSize = pref > 0 ? pref : std::max(64L, minSize);
+    a.bufferSize = pref > 0 ? pref : std::max(AsioLong(64), minSize);
     a.postOutput = ASIOOutputReady() == ASE_OK;
     a.buffers.assign(size_t(a.channels), ASIOBufferInfo{});
     for (int c = 0; c < a.channels; ++c) {
@@ -206,7 +212,7 @@ bool AsioOutput::start(const std::string &driver, int sampleRate, int maxChannel
       ci.isInput = ASIOFalse;
       if (ASIOGetChannelInfo(&ci) == ASE_OK) a.types[size_t(c)] = ci.type;
     }
-    long inLat = 0, outLat = 0;
+    AsioLong inLat = 0, outLat = 0;
     if (ASIOGetLatencies(&inLat, &outLat) == ASE_OK) a.latencyMs = int(outLat * 1000 / std::max(1, sampleRate));
     else a.latencyMs = int(a.bufferSize * 1000 / std::max(1, sampleRate));
     if (ASIOStart() != ASE_OK) {

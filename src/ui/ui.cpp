@@ -671,6 +671,7 @@ void Ui::draw(App &app) {
   }
   operatorSetupWindow(app);
   licenseWindow(app);
+  updatesWindow(app);
   recoveryPopup(app);
   if (showRemoveColumns_) removeColumnsWindow(app);
   if (showAbout_) {
@@ -997,6 +998,7 @@ void Ui::menuBar(App &app) {
     if (app.outputsOpen) ImGui::SetItemTooltip("%s", T("Feche as saídas para rodar o diagnóstico (ele congela a imagem por alguns segundos)."));
     ImGui::MenuItem(T("Demo do ImGui"), nullptr, &showDemo_);
     if (ImGui::MenuItem(T("Licença..."))) showLicense_ = true;
+    if (ImGui::MenuItem(T("Atualizações..."))) showUpdates_ = true;
     if (ImGui::MenuItem(T("Sobre o Lumen..."))) showAbout_ = true;
     ImGui::Separator();
     ImGui::TextDisabled(T("Lumen %s"), LUMEN_VERSION);
@@ -1169,6 +1171,20 @@ void Ui::toolbar(App &app) {
     if (ImGui::SmallButton(label)) showLicense_ = true;
     ImGui::PopStyleColor();
     ImGui::SetItemTooltip("%s", T("Abrir Ajuda > Licença"));
+  }
+  // A newer version on GitHub (a click opens Ajuda → Atualizações).
+  if (platform::Updater *up = app.updater()) {
+    using State = platform::Updater::State;
+    const auto st = up->status();
+    if (st.state == State::Available || st.state == State::Downloading || st.state == State::Ready) {
+      ImGui::SameLine(0, 24);
+      ImGui::SetCursorPosY(ImGui::GetCursorPosY() - 3);
+      const std::string label = std::string(T("Versão nova: ")) + st.info.version + "##update";
+      ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.45f, 0.9f, 0.55f, 1));
+      if (ImGui::SmallButton(label.c_str())) showUpdates_ = true;
+      ImGui::PopStyleColor();
+      ImGui::SetItemTooltip("%s", T("Abrir Ajuda > Atualizações"));
+    }
   }
   ImGui::SameLine(0, 0);
   toolbarRowB_ = ImGui::GetCursorPosX() - rowBx;
@@ -3126,6 +3142,82 @@ void Ui::licenseWindow(App &app) {
     if (!files.empty() && platform::readFile(files[0], text) && app.activateLicense(text, licenseError_)) licenseError_.clear();
   }
   if (!licenseError_.empty()) ImGui::TextColored(red, "%s", licenseError_.c_str());
+  ImGui::End();
+}
+
+// Ajuda → Atualizações: the version here, the newest one on GitHub, and the
+// one click that downloads, checks, installs it and opens Lumen again.
+void Ui::updatesWindow(App &app) {
+  if (!showUpdates_) return;
+  ImGuiViewport *vp = ImGui::GetMainViewport();
+  ImGui::SetNextWindowPos({vp->Pos.x + vp->Size.x * 0.5f, vp->Pos.y + vp->Size.y * 0.4f}, ImGuiCond_Appearing, {0.5f, 0.5f});
+  ImGui::SetNextWindowSize({560, 0}, ImGuiCond_Appearing);
+  if (!ImGui::Begin(T("Atualizações do Lumen###updates"), &showUpdates_, ImGuiWindowFlags_NoCollapse)) {
+    ImGui::End();
+    return;
+  }
+  const ImVec4 green{0.45f, 0.9f, 0.55f, 1}, red{1, 0.45f, 0.4f, 1};
+  ImGui::Text(T("Versão instalada: %s"), LUMEN_VERSION);
+  platform::Updater *up = app.updater();
+  if (!up) {
+    ImGui::TextDisabled("%s", T("Atualizações desligadas nesta execução."));
+    ImGui::End();
+    return;
+  }
+  using State = platform::Updater::State;
+  const auto st = up->status();
+  const std::string blocker = app.selfUpdateBlocker();
+  ImGui::Separator();
+  switch (st.state) {
+  case State::Idle: ImGui::TextDisabled("%s", T("Ainda não procurou versões novas.")); break;
+  case State::Checking: ImGui::TextUnformatted(T("Procurando versão nova...")); break;
+  case State::UpToDate: ImGui::TextColored(green, "%s", T("O Lumen está atualizado.")); break;
+  case State::Failed:
+    ImGui::TextColored(red, "%s", T("Não foi possível atualizar agora:"));
+    ImGui::TextWrapped("%s", st.error.c_str());
+    break;
+  case State::Available:
+  case State::Downloading:
+  case State::Ready:
+    if (bigFont_) ImGui::PushFont(bigFont_);
+    ImGui::TextColored(green, T("Versão nova disponível: %s"), st.info.version.c_str());
+    if (bigFont_) ImGui::PopFont();
+    break;
+  }
+  if (!st.info.version.empty() && st.state != State::UpToDate && st.state != State::Checking && !st.info.notes.empty()) {
+    ImGui::SeparatorText(T("O que muda"));
+    ImGui::BeginChild("##updnotes", {-1, 180}, ImGuiChildFlags_Borders);
+    ImGui::TextWrapped("%s", st.info.notes.c_str());
+    ImGui::EndChild();
+  }
+  if (st.state == State::Downloading) {
+    const float f = st.total ? float(double(st.received) / double(st.total)) : 0.0f;
+    char overlay[64];
+    std::snprintf(overlay, sizeof(overlay), "%.1f / %.1f MB", st.received / 1048576.0, st.total / 1048576.0);
+    ImGui::ProgressBar(f, {-1, 0}, overlay);
+    if (ImGui::Button(T("Cancelar download"))) up->cancel();
+  } else if (st.state == State::Available || st.state == State::Ready ||
+             (st.state == State::Failed && !st.info.version.empty())) {
+    if (blocker.empty()) {
+      ImGui::TextWrapped("%s", T("Um clique: o Lumen baixa e confere a versão nova, pergunta se quer salvar o projeto, "
+                                 "fecha, instala e abre de novo neste projeto. As telas ficam pretas por cerca de um minuto; "
+                                 "o Windows pede a permissão de administrador."));
+      pushPrimary();
+      if (ImGui::Button(st.state == State::Ready ? T("Instalar e reabrir") : T("Atualizar agora"), {-1, 40})) app.updateNow();
+      popPrimary();
+    } else {
+      ImGui::TextWrapped("%s", blocker.c_str());
+      if (ImGui::Button(T("Abrir a página de downloads"))) platform::openInShell(kReleasesPageUrl);
+    }
+  }
+  ImGui::Separator();
+  ImGui::BeginDisabled(up->busy());
+  if (ImGui::Button(T("Procurar agora"))) app.checkForUpdates();
+  ImGui::EndDisabled();
+  ImGui::SameLine();
+  bool automatic = app.updatesAutomatic();
+  if (ImGui::Checkbox(T("Procurar versões novas sozinho"), &automatic)) app.setUpdatesAutomatic(automatic);
+  ImGui::SetItemTooltip("%s", T("Ao abrir o Lumen e a cada 6 horas. Só avisa: nada é instalado sem o seu clique."));
   ImGui::End();
 }
 

@@ -5,6 +5,7 @@
 #include "engine/engine.h"
 #include "engine/outputs.h"
 #include "media/convert.h"
+#include "platform/updater.h"
 
 #include <functional>
 #include <memory>
@@ -171,6 +172,15 @@ public:
   bool convertToHap(const std::string &path, int mediaId, HapVariant v, std::string *error = nullptr);
   // System self-test (GPU, shaders, monitors, audio, MIDI, serial, Spout, NDI).
   std::string diagnosticReport();
+  // Automatic updates (Ajuda → Atualizações): a newer version on GitHub is
+  // offered; one click downloads it, checks it, asks about unsaved changes,
+  // installs it and opens Lumen again on the same project.
+  platform::Updater *updater() { return updater_.get(); }
+  bool updatesAutomatic() const;          // look for new versions by itself
+  void setUpdatesAutomatic(bool on);
+  void checkForUpdates();                 // "Procurar agora"
+  void updateNow();                       // the one click
+  std::string selfUpdateBlocker() const;  // why this copy cannot update itself ("" = it can)
 
 private:
   void commitIfNeeded();
@@ -178,6 +188,11 @@ private:
   bool askUnsaved_ = false;
   LicenseState license_;
   bool discardedOnQuit_ = false;
+  std::unique_ptr<platform::Updater> updater_;
+  double nextUpdateCheck_ = 0;
+  bool installWhenReady_ = false; // "Atualizar agora" clicked: install once downloaded
+  void tickUpdates(double now);
+  void installUpdate();
   std::string pendingProject_; // start-up project not reachable yet: retried
   double pendingUntil_ = 0, pendingNextTry_ = 0;
   bool popupWasOpen_ = false; // a menu or dialog was open in the last frame
